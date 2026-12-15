@@ -1,57 +1,40 @@
+import { play } from './motion.js'
 import { fixtures, saveFile, loadFile } from './schedule.js'
+import { maxFile } from './production.js'
+import { node, draw, views } from './graphics.js'
+import { editor, button, icon } from './editor.js'
+import { badge } from './art.js'
+
 const $ = (s) => document.querySelector(s)
-function node(tag, cls, value) {
-  const el = document.createElement(tag)
-  el.className = cls
-  if (value !== undefined) el.textContent = value
-  return el
-}
-function button(text, click) {
-  const el = node('button', '', text)
-  el.type = 'button'
-  el.onclick = click
-  return el
-}
-function draw(target, data, schedule) {
-  const card = node('article', schedule ? 'schedule' : 'score')
-  const m = data.matches[data.selected]
-  const cap = node('div', 'cap')
-  cap.append(node('span', '', data.event), node('span', '', schedule ? 'SCHEDULE' : 'BO' + m.bo))
-  card.append(cap)
-  if (schedule) {
-    data.matches.forEach((match, i) => {
-      const row = node('div', 'match' + (i === data.selected ? ' current' : ''))
-      row.append(
-        node('time', '', match.time),
-        node('span', '', match.left),
-        node('b', '', match.a + ' : ' + match.b),
-        node('span', '', match.right),
-        node('small', '', 'BO' + match.bo),
-      )
-      card.append(row)
-    })
-  } else {
-    const strip = node('div', 'strip')
-    strip.append(
-      node('strong', '', m.left),
-      node('b', '', m.a),
-      node('b', '', m.b),
-      node('strong', '', m.right),
-    )
-    card.append(strip)
+const route = views.find((view) => view[2] === location.pathname)
+const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+reduced.addEventListener('change', () => {
+  if (reduced.matches) {
+    for (const anim of document.getAnimations()) {
+      if (anim.id === 'entry') anim.cancel()
+    }
   }
-  target.replaceChildren(card)
-}
-const stream = new EventSource('/events')
-if (location.pathname.startsWith('/obs/')) {
+})
+if (route) {
+  const stream = new EventSource('/events')
   const target = $('#output')
+  document.title = route[1] + ' · Tournament OBS'
   stream.onmessage = (e) => {
     const data = JSON.parse(e.data)
-    draw(target, data, location.pathname === '/obs/schedule1')
-    target.hidden = !data.visible
+    const match = data.matches[data.selected]
+    const blank =
+      (route[0] === 'stats' && !(match.leftStats?.length || match.rightStats?.length)) ||
+      (route[0] === 'bp' && !match.bp)
+    target.hidden = !data.visible || blank
+    if (target.hidden) target.replaceChildren()
+    else draw(target, data, route[0])
   }
+  stream.addEventListener('replay', (e) => {
+    if (e.data === route[0] && !target.hidden) play(target.firstElementChild)
+  })
   stream.onerror = () => {
     target.hidden = true
+    target.replaceChildren()
   }
 } else {
   document.body.className = 'studio'
@@ -60,38 +43,133 @@ if (location.pathname.startsWith('/obs/')) {
     draft,
     busy = false,
     dirty = false,
-    schedule = false,
     online = false
-  const selected = () => draft.matches[draft.selected]
+  let view = views[0]
   const notice = (text) => {
     $('#notice').textContent = text
   }
+  const panel = $('#panel')
+  for (const el of document.querySelectorAll('[data-icon]')) el.prepend(icon(el.dataset.icon))
+  for (const item of views) {
+    const b = button(item[1], () => {
+      view = item
+      render()
+    })
+    b.prepend(icon(item[3]))
+    b.dataset.view = item[0]
+    $('#tabs').append(b)
+  }
+  function matches() {
+    $('#matches').replaceChildren(
+      ...draft.matches.map((m, i) => {
+        const b = button('', () => {
+          if (draft.selected !== i) {
+            draft.selected = i
+            edit(true)
+          }
+        })
+        b.setAttribute('aria-pressed', i === draft.selected)
+        b.setAttribute('aria-label', '第 ' + (i + 1) + ' 场 ' + m.left + ' 对 ' + m.right)
+        b.append(node('span', 'clock', m.time))
+        for (const side of ['left', 'right']) {
+          const line = node('div', 'side')
+          line.append(
+            badge(m, side),
+            node('span', '', m[side] || '待定'),
+            node('b', '', m[side === 'left' ? 'a' : 'b']),
+          )
+          b.append(line)
+        }
+        return b
+      }),
+    )
+  }
+  function motionControls(missing) {
+    const blocked =
+      !online || busy || !live.visible || missing || dirty || live.revision !== draft.revision
+    $('#try').disabled = reduced.matches
+    $('#replay').disabled = blocked
+    $('#cueHint').textContent = reduced.matches
+      ? '本机已减少动态效果'
+      : !online
+        ? '等待本机连接'
+        : dirty || !live.visible
+          ? '同步画面后可重播到 OBS'
+          : missing
+            ? '本场暂无数据'
+            : '仅重播' + view[1] + '来源'
+  }
+  reduced.onchange = () => {
+    if (draft) preview()
+  }
+  $('#try').onclick = () => play($('#preview').firstElementChild)
+  $('#replay').onclick = async () => {
+    const [key, label] = view
+    const revision = live.revision
+    $('#replay').disabled = true
+    try {
+      const response = await fetch('/replay', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ view: key, revision }),
+      })
+      if (!response.ok) return notice('未发送重播，请核对当前输出和同步状态。')
+      if (view[0] === key && !dirty && live.revision === revision)
+        play($('#preview').firstElementChild)
+      notice('已向' + label + '来源发送重播指令。')
+    } catch {
+      notice('重播指令未收到回执，请检查本机连接。')
+    } finally {
+      preview()
+    }
+  }
   function preview() {
-    draw($('#preview'), draft, schedule)
+    draw($('#preview'), draft, view[0])
+    const active = live.matches[live.selected]
+    const missing =
+      (view[0] === 'bp' && !active.bp) ||
+      (view[0] === 'stats' && !(active.leftStats?.length || active.rightStats?.length))
+    motionControls(missing)
     $('#status').textContent =
-      (!online ? '连接中断' : live.visible ? '正在输出' : '已隐藏') + (dirty ? ' · 有草稿' : '')
+      (!online
+        ? '连接中断'
+        : live.visible
+          ? missing
+            ? '暂无数据 · 透明'
+            : '输出开启'
+          : '输出已隐藏') + (dirty ? ' · 草稿未同步' : '')
+    $('#status').classList.toggle('active', live.visible && online && !missing)
     $('#hide').disabled = !online || busy || !live.visible
     $('#send').disabled = !online || busy || live.revision !== draft.revision
     $('#add').disabled = draft.matches.length >= 4
-    $('#remove').disabled = draft.matches.length === 1
-    if (draft.revision !== live.revision) notice('另一控制页已更新，请先还原草稿再编辑。')
+    if (draft.revision !== live.revision) notice('另一控制页已更新。可先导出草稿，再还原。')
+    matches()
   }
   function render() {
-    const m = selected()
-    $('#eventName').value = draft.event
-    $('#time').value = m.time === '待定' ? '' : m.time
-    $('#bo').value = m.bo
-    $('nav').replaceChildren(
-      ...draft.matches.map((_, i) => {
-        const btn = button('第 ' + (i + 1) + ' 场', () => {
-          draft.selected = i
-          edit(true)
-        })
-        btn.setAttribute('aria-pressed', i === draft.selected)
-        return btn
-      }),
-    )
-    for (const key of ['left', 'right', 'a', 'b']) $('#' + key).value = m[key]
+    const [key, label, path] = view
+    $('#title').textContent = label + '预览'
+    $('#heading').textContent = {
+      bp: '地图禁选',
+      score: '对阵与比分',
+      schedule: '编辑场次',
+      stats: '选手数据',
+    }[key]
+    $('#url').textContent = location.origin + path
+    $('#url').href = path
+    for (const b of $('#tabs').children) b.setAttribute('aria-pressed', b.dataset.view === key)
+    editor({
+      panel,
+      view: key,
+      draft,
+      edit,
+      notice,
+      remove: () => {
+        if (!confirm('从草稿移除本场及其队徽、BP 和统计？')) return
+        draft.matches.splice(draft.selected, 1)
+        draft.selected = Math.min(draft.selected, draft.matches.length - 1)
+        edit(true)
+      },
+    })
     preview()
   }
   function restore() {
@@ -105,60 +183,33 @@ if (location.pathname.startsWith('/obs/')) {
     notice('')
     full ? render() : preview()
   }
-  for (const [key, side, score] of [
-    ['left', '左队', 'a'],
-    ['right', '右队', 'b'],
-  ]) {
-    const row = node('div', 'row team')
-    const name = node('label', '', side)
-    const input = node('input', '')
-    input.id = key
-    input.required = true
-    input.maxLength = 24
-    input.oninput = () => {
-      selected()[key] = input.value
-      edit()
-    }
-    name.append(input)
-    const count = node('div', 'counter')
-    const value = node('output', '')
-    value.id = score
-    for (const delta of [-1, 1]) {
-      const btn = button(delta < 0 ? '−' : '＋', () => {
-        const m = selected()
-        m[score] = Math.min((m.bo + 1) / 2, Math.max(0, m[score] + delta))
-        value.value = m[score]
-        edit()
-      })
-      btn.setAttribute('aria-label', side + (delta < 0 ? '减分' : '加分'))
-      count.append(btn)
-      if (delta < 0) count.append(value)
-    }
-    row.append(name, count)
-    $('#teams').append(row)
-  }
-  $('#eventName').oninput = (e) => {
-    draft.event = e.target.value
-    edit()
-  }
-  $('#bo').onchange = (e) => {
-    selected().bo = Number(e.target.value)
-    edit()
-  }
-  $('#time').oninput = (e) => {
-    selected().time = e.target.value || '待定'
-    edit()
-  }
   $('#restore').onclick = restore
+  $('#blank').onclick = () => {
+    if (!confirm('新建空白赛程会替换当前草稿。已输出画面保持不变，继续吗？')) return
+    draft = {
+      ...live,
+      event: '',
+      selected: 0,
+      matches: [{ time: '待定', left: '', right: '', bo: 3, a: 0, b: 0 }],
+    }
+    view = views.find((item) => item[0] === 'score')
+    edit(true)
+    $('#eventName').focus()
+  }
   $('#add').onclick = () => {
-    draft.selected = draft.matches.push({ time: '待定', left: '', right: '', bo: 3, a: 0, b: 0 }) - 1
+    draft.selected =
+      draft.matches.push({ time: '待定', left: '', right: '', bo: 3, a: 0, b: 0 }) - 1
+    view = views.find((item) => item[0] === 'schedule')
     edit(true)
     $('#left').focus()
   }
-  $('#remove').onclick = () => {
-    draft.matches.splice(draft.selected, 1)
-    draft.selected = Math.min(draft.selected, draft.matches.length - 1)
-    edit(true)
+  $('#copy').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText($('#url').href)
+      notice('已复制来源地址。')
+    } catch {
+      notice('请右键复制该来源的链接地址。')
+    }
   }
   async function update(show) {
     if (busy || !online) return
@@ -171,7 +222,7 @@ if (location.pathname.startsWith('/obs/')) {
       }
     }
     busy = true
-    $('form').inert = true
+    $('main').inert = true
     $('#load').disabled = true
     const prior = live.revision
     const body = JSON.stringify({ ...(show ? draft : live), visible: show })
@@ -186,7 +237,7 @@ if (location.pathname.startsWith('/obs/')) {
         notice('控制页已更新，请还原草稿。')
         return
       }
-      if (!response.ok) return notice('请检查所有场次的队名和比分，双方不能同时获胜。')
+      if (!response.ok) return notice('更新未完成，请核对本机连接和赛程文件。')
       live = await response.json()
       if (show) restore()
       else if (draft.revision === prior) draft.revision = live.revision
@@ -196,7 +247,7 @@ if (location.pathname.startsWith('/obs/')) {
     } finally {
       $('#load').disabled = false
       busy = false
-      $('form').inert = false
+      $('main').inert = false
       preview()
     }
   }
@@ -222,7 +273,7 @@ if (location.pathname.startsWith('/obs/')) {
     e.target.value = ''
     if (!file || busy) return
     try {
-      if (file.size > 16384) throw Error('文件超过 16 KiB，请选择 Lite 赛程文件。')
+      if (file.size > maxFile) throw Error('文件超过 2 MiB，请选择 Lite 赛程文件。')
       const imported = loadFile(await file.text())
       if (busy || (dirty && !confirm('导入会替换当前草稿，继续吗？'))) return
       draft = { ...live, ...imported }
@@ -233,52 +284,35 @@ if (location.pathname.startsWith('/obs/')) {
     }
   }
   $('#hide').onclick = () => update(false)
-  for (const [name, route, list] of [
-    ['比分条', '/obs/live-info', false],
-    ['赛程表', '/obs/schedule1', true],
-  ]) {
-    const row = node('div', 'source')
-    const url = location.origin + route
-    const view = button(name, () => {
-      schedule = list
-      for (const child of $('#sources').children) child.classList.toggle('active', child === row)
-      preview()
-    })
-    const link = node('a', '', url)
-    link.href = route
-    link.target = '_blank'
-    link.rel = 'noopener'
-    const copy = button('复制', async () => {
-      try {
-        await navigator.clipboard.writeText(url)
-        copy.textContent = '已复制'
-      } catch {
-        notice('请右键复制该来源的链接地址。')
-      }
-      setTimeout(() => {
-        copy.textContent = '复制'
-      }, 1800)
-    })
-    row.classList.toggle('active', !list)
-    row.append(view, link, copy)
-    $('#sources').append(row)
+  // Keep persistent connections for the four overlays. Editors share the
+  // browser connection pool and only download a new snapshot on revision change.
+  async function refresh() {
+    const previous = live?.revision
+    try {
+      if (busy) return
+      const headers = previous ? { 'If-None-Match': '"' + previous + '"' } : {}
+      const response = await fetch('/state', { headers, signal: AbortSignal.timeout(5000) })
+      if (response.status !== 304 && !response.ok) throw Error()
+      const next = response.status === 304 ? null : await response.json()
+      if (busy || live?.revision !== previous || (online && !next)) return
+      online = true
+      $('#signal').classList.remove('offline')
+      $('#connecting').hidden = true
+      $('main').hidden = false
+      $('#signal').textContent = '本机已连接'
+      if (next) live = next
+      if (!dirty && next) restore()
+      else preview()
+    } catch {
+      if (busy || live?.revision !== previous) return
+      online = false
+      $('#signal').classList.add('offline')
+      $('#signal').textContent = '重新连接中'
+      $('#connecting').textContent = '连接中断，正在重试。请确认本机服务仍在运行。'
+      if (draft) preview()
+    } finally {
+      setTimeout(refresh, 1200)
+    }
   }
-  stream.onmessage = (e) => {
-    online = true
-    $('#signal').classList.remove('offline')
-    $('#connecting').hidden = true
-    live = JSON.parse(e.data)
-    $('main').hidden = false
-    $('#signal').textContent = '本机已连接'
-    if (busy) return
-    if (!dirty) restore()
-    else preview()
-  }
-  stream.onerror = () => {
-    online = false
-    $('#signal').classList.add('offline')
-    $('#signal').textContent = '重新连接中'
-    $('#connecting').textContent = '连接中断，正在重试。请确认本机服务仍在运行。'
-    if (draft) preview()
-  }
+  refresh()
 }

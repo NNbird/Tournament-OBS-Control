@@ -1,3 +1,4 @@
+import { extras } from './production.js'
 // Shared by the local editor and server. Files contain fixtures only:
 // a saved file must never carry an on-air switch or a server revision.
 const text = (s, n) => typeof s === 'string' && s.trim() && s.length <= n && !/[\x00-\x1f]/.test(s)
@@ -18,13 +19,17 @@ export function fixtures(input) {
     const win = (bo + 1) / 2
     if (![a, b].every((n) => Number.isInteger(n) && n >= 0 && n <= win) || (a === win && b === win))
       throw Error(label + '的比分与 BO' + bo + ' 不符，请核对双方胜场。')
-    return { time, left: left.trim(), right: right.trim(), bo, a, b }
+    return { time, left: left.trim(), right: right.trim(), bo, a, b, ...extras(item, label) }
   })
   return { event: input.event.trim(), selected: input.selected, matches }
 }
 
 export function saveFile(data) {
-  return JSON.stringify({ version: 1, ...fixtures(data) }, null, 2) + '\n'
+  const clean = fixtures(data)
+  const advanced = clean.matches.some(
+    (m) => m.bp || m.leftLogo || m.rightLogo || m.leftStats || m.rightStats,
+  )
+  return JSON.stringify({ version: advanced ? 2 : 1, ...clean }, null, 2) + '\n'
 }
 
 export function loadFile(raw) {
@@ -34,6 +39,6 @@ export function loadFile(raw) {
   } catch {
     throw Error('文件不是有效的 JSON。')
   }
-  if (data?.version !== 1) throw Error('请选择 Lite 版本 1 的赛程文件。')
+  if (![1, 2].includes(data?.version)) throw Error('请选择 Lite 版本 1 或 2 的赛程文件。')
   return fixtures(data)
 }

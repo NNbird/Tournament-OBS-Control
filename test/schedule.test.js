@@ -20,7 +20,7 @@ test('publishing metadata and extra columns never travel with local fixtures', (
 
 test('corrupt or incompatible files produce a useful error', () => {
   assert.throws(() => loadFile('['), /JSON/)
-  assert.throws(() => loadFile('{"version":2}'), /版本/)
+  assert.throws(() => loadFile('{"version":3}'), /版本/)
   assert.throws(() => fixtures({ ...sample, selected: 3 }), /选择/)
   assert.throws(() => fixtures({ ...sample, matches: [sample.matches[0], null] }), /第 2 场/)
 })

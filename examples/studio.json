@@ -1,0 +1,155 @@
+{
+  "version": 2,
+  "event": "校园邀请赛 · 八强赛",
+  "selected": 0,
+  "matches": [
+    {
+      "time": "13:00",
+      "left": "ORBIT",
+      "right": "RELAY",
+      "bo": 3,
+      "a": 0,
+      "b": 0,
+      "bp": [
+        {
+          "map": "Dust II",
+          "action": "left-ban"
+        },
+        {
+          "map": "Nuke",
+          "action": "right-ban"
+        },
+        {
+          "map": "Mirage",
+          "action": "left-pick"
+        },
+        {
+          "map": "Ancient",
+          "action": "right-pick"
+        },
+        {
+          "map": "Train",
+          "action": "left-ban"
+        },
+        {
+          "map": "Inferno",
+          "action": "right-ban"
+        },
+        {
+          "map": "Anubis",
+          "action": "decider"
+        }
+      ],
+      "leftLogo": "orbit",
+      "leftStats": [
+        {
+          "name": "Cobalt",
+          "k": 24,
+          "d": 12,
+          "a": 5,
+          "adr": 98.6,
+          "rating": 1.48
+        },
+        {
+          "name": "North",
+          "k": 21,
+          "d": 14,
+          "a": 6,
+          "adr": 89.5,
+          "rating": 1.28
+        },
+        {
+          "name": "Moss",
+          "k": 16,
+          "d": 15,
+          "a": 4,
+          "adr": 72.1,
+          "rating": 1.06
+        },
+        {
+          "name": "Pixel",
+          "k": 14,
+          "d": 17,
+          "a": 5,
+          "adr": 68,
+          "rating": 0.96
+        },
+        {
+          "name": "Sage",
+          "k": 11,
+          "d": 17,
+          "a": 8,
+          "adr": 56.3,
+          "rating": 0.82
+        }
+      ],
+      "rightLogo": "relay",
+      "rightStats": [
+        {
+          "name": "Rook",
+          "k": 20,
+          "d": 15,
+          "a": 6,
+          "adr": 91.1,
+          "rating": 1.29
+        },
+        {
+          "name": "Zephyr",
+          "k": 16,
+          "d": 16,
+          "a": 7,
+          "adr": 76,
+          "rating": 1.08
+        },
+        {
+          "name": "Sol",
+          "k": 14,
+          "d": 18,
+          "a": 4,
+          "adr": 71.2,
+          "rating": 0.97
+        },
+        {
+          "name": "Drift",
+          "k": 13,
+          "d": 18,
+          "a": 5,
+          "adr": 64,
+          "rating": 0.86
+        },
+        {
+          "name": "Rune",
+          "k": 12,
+          "d": 19,
+          "a": 3,
+          "adr": 58.1,
+          "rating": 0.78
+        }
+      ]
+    },
+    {
+      "time": "15:30",
+      "left": "北岸",
+      "right": "微光",
+      "bo": 3,
+      "a": 0,
+      "b": 0
+    },
+    {
+      "time": "18:00",
+      "left": "NOVA",
+      "right": "FIELD",
+      "bo": 3,
+      "a": 0,
+      "b": 0
+    },
+    {
+      "time": "待定",
+      "left": "星港",
+      "right": "晨雾",
+      "bo": 3,
+      "a": 0,
+      "b": 0
+    }
+  ]
+}

@@ -21,10 +21,10 @@ async function setup(t) {
   return { get, post, state: await (await get('/state')).json() }
 }
 
-test('hidden by default, three local pages', async (t) => {
+test('hidden by default, five local pages', async (t) => {
   const { get, state } = await setup(t)
   assert.equal(state.visible, false)
-  for (const path of ['/admin', '/obs/live-info', '/obs/schedule1'])
+  for (const path of ['/admin', '/obs/live-info', '/obs/schedule1', '/obs/bp', '/obs/postmatch'])
     assert.equal((await get(path)).status, 200)
 })
 
@@ -83,4 +83,48 @@ test('a corrected score can replace a published result without changing fixtures
   assert.equal(corrected.matches[0].a, 1)
   assert.deepEqual(corrected.matches.slice(1), state.matches.slice(1))
   assert.equal(corrected.visible, true)
+})
+
+test('editors revalidate without downloading unchanged logo data', async (t) => {
+  const { get, post, state } = await setup(t)
+  const initial = await get('/state')
+  const headers = { 'If-None-Match': initial.headers.get('etag') }
+  assert.equal(headers['If-None-Match'], '"' + state.revision + '"')
+  const unchanged = await fetch(initial.url, { headers })
+  assert.equal(unchanged.status, 304)
+  assert.equal(await unchanged.text(), '')
+  await post({ ...state, visible: true })
+  const changed = await fetch(initial.url, { headers })
+  assert.equal(changed.status, 200)
+  assert.equal((await changed.json()).visible, true)
+})
+
+test('replay cues target one source, never change the snapshot and do not repeat on reconnect', async (t) => {
+  const { get, post, state } = await setup(t)
+  const origin = new URL((await get('/state')).url).origin
+  const replay = (revision, view, from = origin) =>
+    fetch(origin + '/replay', {
+      method: 'POST',
+      headers: { origin: from, 'content-type': 'application/json' },
+      body: JSON.stringify({ revision, view }),
+    })
+  assert.equal((await replay(state.revision, 'bp')).status, 422)
+  const current = await (await post({ ...state, visible: true })).json()
+  assert.equal((await replay(state.revision, 'bp')).status, 409)
+  assert.equal((await replay(current.revision, 'bp', 'http://example.org')).status, 403)
+  assert.equal((await replay(current.revision, 'invalid')).status, 400)
+  const listen = async () =>
+    (await get('/events')).body.pipeThrough(new TextDecoderStream()).getReader()
+  const reader = await listen()
+  await reader.read()
+  for (const view of ['bp', 'score', 'schedule', 'stats']) {
+    assert.equal((await replay(current.revision, view)).status, 200)
+    assert.equal((await reader.read()).value, 'event: replay\ndata: ' + view + '\n\n')
+  }
+  await reader.cancel()
+  const fresh = await listen()
+  assert.deepEqual(JSON.parse((await fresh.read()).value.slice(6)), current)
+  await fresh.cancel()
+  const blank = await (await post({ ...current, selected: 1 })).json()
+  for (const view of ['bp', 'stats']) assert.equal((await replay(blank.revision, view)).status, 422)
 })

@@ -3,7 +3,7 @@
 ## Verification
 
 - [ ] `node --test` passes
-- [ ] Editor, both overlays and reconnect tested where applicable
+- [ ] Editor, all four overlays and reconnect tested where applicable
 - [ ] Screenshots or examples use fictional teams only
 
 List any untested browsers or OBS behavior.

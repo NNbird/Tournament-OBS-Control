@@ -3,69 +3,72 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Tournament OBS Control</title>
+    <title>Tournament OBS Control · Lite</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/program.css" />
     <script type="module" src="/app.js"></script>
   </head>
   <body>
     <p id="connecting" hidden role="status">正在连接本机控制台…</p>
     <main hidden>
       <header>
-        <span class="mark" aria-hidden="true">◩</span><strong>Tournament OBS Control</strong
-        ><small>LITE</small><span id="signal">正在连接</span>
+        <div class="bar">
+          <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+            <rect width="36" height="36" rx="10" fill="#5848e5" />
+            <path fill="#fff" d="M7 9H30L27 14H20L13 27H7L14 14H4Z" />
+            <path fill="#b2fbec" d="M23 17H29L23 27H17Z" />
+          </svg>
+          <strong>Tournament OBS</strong><small>LITE</small>
+          <span id="signal" role="status">正在连接</span>
+          <input hidden type="file" id="file" accept=".json,application/json" aria-label="赛程文件" />
+          <button id="blank" data-icon="plus">新建赛程</button
+          ><button id="load" data-icon="upload">导入草稿</button
+          ><button id="save" data-icon="download">导出 JSON</button>
+        </div>
       </header>
-      <div class="desk">
-        <section>
-          <div class="row">
-            <h1>节目预览</h1>
-            <span id="status"></span>
-          </div>
-          <div class="canvas">
-            <div id="preview"></div>
-            <b>PREVIEW</b>
-          </div>
-          <h2>OBS 浏览器源</h2>
-          <div id="sources"></div>
-          <p>
-            添加「浏览器」来源，尺寸设为 1920 × 1080。两个来源共用显示开关，在 OBS 场景中选择需要的画面。
-          </p>
-          <div class="files">
-            <strong>赛程文件</strong>
-            <input hidden type="file" id="file" accept=".json,application/json" aria-label="赛程文件" />
-            <button type="button" id="load">导入草稿</button>
-            <button type="button" id="save">导出 JSON</button>
-          </div>
-        </section>
-        <form>
-          <div class="row">
-            <h1>场次编排</h1>
-            <button type="button" id="restore">还原草稿</button>
-          </div>
-          <label>赛事与阶段<input id="eventName" maxlength="36" required /></label>
-          <nav aria-label="选择本场"></nav>
-          <div class="row">
-            <label>开赛时间<input id="time" type="time" /></label>
-            <label
-              >赛制<select id="bo">
-                <option value="1">BO1</option>
-                <option value="3">BO3</option>
-                <option value="5">BO5</option>
-              </select></label
-            >
-          </div>
-          <div id="teams"></div>
-          <div class="row">
-            <button id="add" type="button">＋ 添加场次</button
-            ><button id="remove" type="button">移除本场</button>
-          </div>
-          <p id="notice" role="status"></p>
-          <div class="actions">
-            <button type="button" id="hide">隐藏输出</button
-            ><button id="send" type="button">更新并显示</button>
-          </div>
-          <p>时间留空显示待定。编辑只影响预览，点击更新会同步整份赛程。关闭服务前请导出赛程。</p>
-        </form>
+      <div class="shell">
+        <nav id="tabs" aria-label="节目类型"></nav>
+        <div class="desk">
+          <section class="monitor panel">
+            <div class="row">
+              <h1 id="title">地图 BP</h1>
+              <span id="status"></span>
+            </div>
+            <div class="canvas"><div id="preview"></div></div>
+            <div class="cues">
+              <button id="try" data-icon="play" title="仅重播本地预览，不影响 OBS">预览动画</button>
+              <span id="cueHint"></span>
+              <button id="replay" data-icon="restore">重播到 OBS</button>
+            </div>
+            <div class="source">
+              <span data-icon="link">OBS 来源</span><a target="_blank" rel="noopener" id="url"></a
+              ><button id="copy" data-icon="copy">复制地址</button>
+            </div>
+          </section>
+          <section class="fixtures panel">
+            <div class="row">
+              <h2>场次编排</h2>
+              <button id="add" data-icon="plus">添加场次</button>
+            </div>
+            <nav id="matches" aria-label="选择本场"></nav>
+          </section>
+          <form class="panel">
+            <div class="row">
+              <h2 id="heading"></h2>
+              <button type="button" id="restore" data-icon="restore">还原草稿</button>
+            </div>
+            <div id="panel"></div>
+            <div class="foot">
+              <p id="notice" role="status"></p>
+              <div class="actions">
+                <button type="button" id="hide" data-icon="hide">隐藏输出</button
+                ><button id="send" type="button" data-icon="send">更新并显示</button>
+              </div>
+              <p>更新会同步四个来源。切换预览不会切换 OBS 场景。</p>
+            </div>
+          </form>
+        </div>
       </div>
     </main>
     <div id="output" hidden></div>

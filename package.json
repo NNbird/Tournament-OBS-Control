@@ -2,7 +2,7 @@
   "name": "tournament-obs-control-lite",
   "version": "0.1.0-preview.1",
   "private": true,
-  "description": "Local tournament score and schedule overlays for OBS Studio",
+  "description": "Local map veto, scoreboard, schedule and post-match overlays for OBS Studio",
   "type": "module",
   "engines": {
     "node": ">=20"
