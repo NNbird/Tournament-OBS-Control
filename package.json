@@ -1,0 +1,17 @@
+{
+  "name": "tournament-obs-control-lite",
+  "version": "0.1.0-preview.1",
+  "private": true,
+  "description": "Local tournament score and schedule overlays for OBS Studio",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "check": "node --check web/app.js && node --test"
+  },
+  "license": "UNLICENSED",
+  "author": "NNbird"
+}

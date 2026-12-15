@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "event": "城市邀请赛 · 决赛日",
+  "selected": 1,
+  "matches": [
+    {
+      "time": "14:00",
+      "left": "PULSE",
+      "right": "TIDAL",
+      "bo": 3,
+      "a": 2,
+      "b": 1
+    },
+    {
+      "time": "16:30",
+      "left": "云帆",
+      "right": "流星",
+      "bo": 3,
+      "a": 0,
+      "b": 1
+    },
+    {
+      "time": "待定",
+      "left": "PULSE",
+      "right": "第二场胜者",
+      "bo": 5,
+      "a": 0,
+      "b": 0
+    }
+  ]
+}
